@@ -1,0 +1,899 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>轮毂改造可视化计算器x-wheel</title>
+    <style>
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      body {
+        overflow: hidden;
+        background: #1a1a2e;
+        font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      }
+      canvas {
+        display: block;
+      }
+      
+      /* 控制面板样式 */
+      .controls {
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: rgba(22, 33, 62, 0.95);
+        padding: 24px;
+        border-radius: 12px;
+        color: #fff;
+        min-width: 280px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        border: 1px solid rgba(233, 69, 96, 0.3);
+        z-index: 100;
+      }
+      
+      .controls h3 {
+        margin-bottom: 20px;
+        color: #e94560;
+        font-size: 18px;
+        text-align: center;
+        border-bottom: 1px solid rgba(233, 69, 96, 0.3);
+        padding-bottom: 12px;
+      }
+      
+      .control-group {
+        margin-bottom: 20px;
+      }
+      
+      .control-group label {
+        display: block;
+        margin-bottom: 8px;
+        color: #ccc;
+        font-size: 10px;
+      }
+      .value {
+        display: inline-block;
+        width: 5em;        /* 固定宽度，根据最大值调整 */
+        text-align: right;  /* 右对齐，宽度固定不跳动 */
+      }
+      .align-et-btn {
+        margin-left: 4px;
+        padding: 1px 3px;
+        font-size: 10px;
+        background: #b139e3;
+        color: #fff;
+        border: none;
+        border-radius: 3px;
+        cursor: pointer;
+        vertical-align: middle;
+      }
+      .align-et-btn:hover {
+        background: #ff6b8a;
+      }
+      /* 让label内联显示 */
+      .measure-controls label {
+        display: inline;
+        white-space: nowrap;
+      }
+      .measure-controls label * {
+        display: inline;
+      }
+      
+      /* 弹窗样式 */
+      .modal-overlay {
+        display: none;
+        position: fixed;
+        top: 0;
+        left: 0;
+        width: 100%;
+        height: 100%;
+        background: rgba(0, 0, 0, 0.6);
+        z-index: 1000;
+        justify-content: center;
+        align-items: center;
+      }
+      .modal-overlay.active {
+        display: flex;
+      }
+      .modal-content {
+        background: rgba(22, 33, 62, 0.98);
+        padding: 24px;
+        border-radius: 12px;
+        color: #fff;
+        min-width: 320px;
+        border: 1px solid rgba(233, 69, 96, 0.5);
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+      }
+      .modal-content h3 {
+        margin: 0;
+        color: #e94560;
+        font-size: 16px;
+      }
+      .modal-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 16px;
+      }
+      .modal-close-btn {
+        background: none;
+        border: none;
+        color: #888;
+        font-size: 24px;
+        cursor: pointer;
+        padding: 0;
+        line-height: 1;
+      }
+      .modal-close-btn:hover {
+        color: #e94560;
+      }
+      .modal-row {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 12px;
+        font-size: 12px;
+      }
+      .modal-row span:last-child {
+        color: #4ecdc4;
+        font-weight: bold;
+      }
+      .modal-btn {
+        display: block;
+        width: 100%;
+        margin-top: 16px;
+        padding: 10px;
+        background: #e94560;
+        color: #fff;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 14px;
+      }
+      .modal-btn:hover {
+        background: #ff6b8a;
+      }
+      .control-group .value {
+        float: right;
+        color: #00fff5;
+        font-weight: bold;
+      }
+      
+      .control-group input[type="range"] {
+        width: 100%;
+        height: 6px;
+        border-radius: 3px;
+        background: #0f3460;
+        outline: none;
+        -webkit-appearance: none;
+        cursor: pointer;
+      }
+      
+      .control-group input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #e94560;
+        cursor: pointer;
+        box-shadow: 0 2px 6px rgba(233, 69, 96, 0.4);
+        transition: transform 0.2s;
+      }
+      
+      .control-group input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.2);
+      }
+      
+      .control-group input[type="range"]::-moz-range-thumb {
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #e94560;
+        cursor: pointer;
+        border: none;
+        box-shadow: 0 2px 6px rgba(233, 69, 96, 0.4);
+      }
+      
+      .control-group input[type="color"] {
+        width: 100%;
+        height: 40px;
+        border: none;
+        border-radius: 6px;
+        cursor: pointer;
+        background: transparent;
+      }
+      
+      .control-group input[type="color"]::-webkit-color-swatch-wrapper {
+        padding: 0;
+      }
+      
+      .control-group input[type="color"]::-webkit-color-swatch {
+        border: 2px solid #fff;
+        border-radius: 6px;
+      }
+      
+      /* 内联颜色选择器样式 */
+      .color-inline {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      
+      .color-inline label {
+        margin-bottom: 0;
+        flex: 1;
+      }
+      
+      .color-inline input[type="color"] {
+        width: 40px;
+        height: 20px;
+      }
+      
+      /* 线条标签样式 */
+      .line-label {
+        text-align: center;
+        color: #e94560;
+        font-size: 14px;
+        margin: 8px 0;
+        padding: 4px 0;
+        font-weight: bold;
+      }
+      
+      /* 左下角控制面板 */
+      .hub-controls {
+        position: fixed;
+        min-width: 400px;
+        bottom: 3px;
+        left: 20px;
+        background: rgba(22, 33, 62, 0.95);
+        padding: 8px;
+        border-radius: 12px;
+        color: #fff;
+        min-width: 200px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        border: 1px solid rgba(233, 69, 96, 0.3);
+        z-index: 100;
+      }
+      
+      .hub-controls h3 {
+        margin-bottom: 16px;
+        color: #e94560;
+        font-size: 12px;
+        text-align: center;
+        border-bottom: 1px solid rgba(233, 69, 96, 0.3);
+        padding-bottom: 10px;
+      }
+      
+      .hub-controls .control-group {
+        margin-bottom: 0;
+      }
+      
+      /* 右下角按钮样式 - 匹配面板风格 */
+      .corner-btn {
+        position: relative;
+        width: 100%;
+        margin-top: 10px;
+        margin-bottom: 0px;
+        padding: 5px 5px;
+        background: rgba(22, 33, 62, 0.9);
+        color: #00ff00;
+        border: 1px solid rgba(0, 255, 0, 0.5);
+        border-radius: 8px;
+        font-size: 14px;
+        font-weight: bold;
+        cursor: pointer;
+        transition: all 0.2s ease;
+      }
+      
+      .corner-btn:hover {
+        background: rgba(0, 255, 0, 0.2);
+        border-color: #00ff00;
+        box-shadow: 0 4px 16px rgba(0, 255, 0, 0.2);
+      }
+      
+      /* 左上角测量参数面板 */
+      .measure-controls {
+        position: fixed;
+        top: 3px;
+        right: 20px;
+        background: rgba(22, 33, 62, 0.95);
+        padding: 8px;
+        border-radius: 12px;
+        color: #fff;
+        min-width: 200px;
+        box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+        border: 1px solid rgba(0, 255, 0, 0.3);
+        z-index: 100;
+      }
+      
+      .measure-controls h3 {
+        margin-bottom: 14px;
+        color: #00ff00;
+        font-size: 14px;
+        text-align: center;
+        border-bottom: 1px solid rgba(0, 255, 0, 0.3);
+        padding-bottom: 0px;
+      }
+      
+      .measure-controls .measure-controls-control-group {
+        margin-bottom: 0;
+      }
+      
+      .measure-controls .measure-controls-control-group label {
+        display: block;
+        margin-bottom: 2px;
+        color: #ccc;
+        font-size: 10px;
+      }
+      
+      .measure-controls .measure-controls-control-group .value {
+        float: right;
+        color: #00ff00;
+        font-weight: bold;
+      }
+      
+      .measure-controls .measure-controls-control-group input[type="range"] {
+        width: 100%;
+        height: 6px;
+        border-radius: 3px;
+        background: #0f3460;
+        outline: none;
+        -webkit-appearance: none;
+        cursor: pointer;
+      }
+      
+      .measure-controls .measure-controls-control-group input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        appearance: none;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: #00ff00;
+        cursor: pointer;
+        box-shadow: 0 2px 6px rgba(0, 255, 0, 0.4);
+        transition: transform 0.2s;
+      }
+      
+      .measure-controls .measure-controls-control-group input[type="range"]::-webkit-slider-thumb:hover {
+        transform: scale(1.2);
+      }
+.measure-controls {
+  width: 260px;      /* 固定值，不用min-width */
+  flex-shrink: 0;   /* 防止被压缩 */
+}
+.hub-controls {
+  width: 200px;      /* 固定值，不用min-width */
+  flex-shrink: 0;   /* 防止被压缩 */
+}
+
+/* 小屏幕（移动端）参数面板放到底部居中 */
+@media (max-width: 768px) {
+  .measure-controls {
+    position: fixed;
+    top: auto;
+    right: auto;
+    bottom: 3px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 90%;
+    max-width: 320px;
+  }
+}
+
+/* ==================== 帮助弹窗样式 ==================== */
+.help-btn {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(233, 69, 96, 0.8);
+  color: #fff;
+  border: none;
+  font-size: 20px;
+  font-weight: bold;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+  transition: all 0.2s;
+}
+
+.help-btn:hover {
+  background: #e94560;
+  transform: scale(1.1);
+}
+
+#color-ico {
+  position: relative;
+}
+
+#color-ico.strikethrough {
+  opacity: 0.5;
+}
+
+#color-ico.strikethrough::after,
+#config-ico.strikethrough::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  left: 6px;
+  right: 6px;
+  height: 2px;
+  background: #fff;
+  transform: rotate(-10deg);
+}
+
+.ico-div {
+  position: fixed;
+  top: 20px;
+  left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 100;
+}
+
+.help-modal {
+  display: none;
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0,0,0,0.85);
+  z-index: 500;
+  align-items: center;
+  justify-content: center;
+}
+
+.help-modal.active {
+  display: flex;
+}
+
+.help-content {
+  position: relative;
+  max-width: 100vw;
+  max-height: 100vh;
+  background: rgba(0, 0, 0, 0.95);
+  border-radius: 0;
+  padding: 0;
+  border: none;
+}
+
+.help-close-btn {
+  position: fixed;
+  top: 20px;
+  right: 20px;
+  background: rgba(255, 255, 255, 0.2);
+  border: none;
+  color: #fff;
+  font-size: 32px;
+  cursor: pointer;
+  z-index: 20;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+
+.help-close-btn:hover {
+  background: rgba(233, 69, 96, 0.8);
+}
+
+.help-image-wrapper {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.help-image-container {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.help-image-container img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 0;
+}
+
+.help-nav-btn {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  background: rgb(134 175 232 / 66%);
+  color: #f80e0e;
+  border: none;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  font-size: 28px;
+  cursor: pointer;
+  transition: all 0.2s;
+  z-index: 10;
+}
+
+.help-nav-btn:hover {
+  background: rgba(233, 69, 96, 0.8);
+  transform: translateY(-50%) scale(1.1);
+}
+
+#prevHelpBtn {
+  left: 30px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#nextHelpBtn {
+  right: 30px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+#prevHelpBtn:not(:disabled) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+#nextHelpBtn:not(:disabled) {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+/* 小屏幕适配 */
+@media (max-width: 768px) {
+  #prevHelpBtn {
+    left: 10px;
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+  }
+  #nextHelpBtn {
+    right: 10px;
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+  }
+  #prevHelpBtn:not(:disabled) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+  #nextHelpBtn:not(:disabled) {
+    opacity: 1;
+    pointer-events: auto;
+  }
+}
+
+.help-nav {
+  display: none;
+}
+
+#helpIndicator {
+  display: none;
+}
+
+/* 加载提示样式 */
+#loading-overlay {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 100%;
+  background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 99999;
+  transition: opacity 0.6s ease, visibility 0.6s ease;
+}
+
+#loading-overlay.hidden {
+  opacity: 0;
+  visibility: hidden;
+}
+
+.loader-container {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 30px;
+}
+
+.loader-ring {
+  position: absolute;
+  width: 120px;
+  height: 120px;
+  border-radius: 50%;
+  border: 4px solid transparent;
+}
+
+.loader-ring:nth-child(1) {
+  border-top-color: #e94560;
+  animation: spin 1.5s linear infinite;
+}
+
+.loader-ring:nth-child(2) {
+  width: 100px;
+  height: 100px;
+  border-right-color: #0f3460;
+  animation: spin 1.2s linear infinite reverse;
+  top: 10px;
+  left: 10px;
+}
+
+.loader-ring:nth-child(3) {
+  width: 80px;
+  height: 80px;
+  border-bottom-color: #533483;
+  animation: spin 1s linear infinite;
+  top: 20px;
+  left: 20px;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.loader-text {
+  margin-top: 150px;
+  color: #e94560;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: 2px;
+  animation: pulse 1.5s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%, 100% {
+    opacity: 0.6;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+      
+    </style>
+  </head>
+  <body>
+    <!-- 加载提示 -->
+    <div id="loading-overlay">
+      <div class="loader-container">
+        <div class="loader-ring"></div>
+        <div class="loader-ring"></div>
+        <div class="loader-ring"></div>
+        <div class="loader-text">加载中...</div>
+      </div>
+    </div>
+    
+    <!-- 控制面板 -->
+    <div class="measure-controls">
+      <div class="shijiceliang-controls">
+
+        <div class="dynamic-cmpute-data-controls">
+          <h3>结果汇总(💚安全🔴不安全)</h3>
+          <div class="measure-controls-control-group">
+            <label>相关指标项
+              <span class="value" id="old_coenew">改</span> <span class="value" id="old_coe">旧</span> 
+            </label>
+          </div>
+
+          <div class="measure-controls-control-group"  style="display: none;">
+            <label title="轮毂内侧到避震器边缘的水平距离，原厂建议值：15mm，此处动态计算的值仅辅助参考">动态避轮间隙Y（mm） 
+              <span class="value" id="damperGapValue_tmp_new">-</span>
+              <span class="value" id="damperGapValue_tmp">-</span>
+            </label>
+          </div>
+          <div class="measure-controls-control-group">
+            <label title="此值为正方安全，为负可能蹭避震器，红色数值表示报警">内侧间隙变化量（mm） 
+              <span class="value" id="ncjx_diff">-</span> <span class="value" id="ncjx_diff_new">0</span> 
+            </label>
+          <div class="measure-controls-control-group">
+            <label title="轮毂外侧到翼子板边缘的水平距离，原厂建议值：15mm，红色数值表示报警">动态翼轮间隙X（mm） 
+              <span class="value" id="fenderGapValue_tmp">-</span><span class="value" id="fenderGapValue_tmp_new">-</span>
+            </label>
+          </div>
+          
+          <div class="measure-controls-control-group">
+            <label>轮毂宽度 (英寸) 
+              <span class="value" id="widthValue_tmp_new">-</span> <span class="value" id="widthValue_tmp">-</span>
+            </label>
+          </div>
+          <div class="measure-controls-control-group">
+            <label>轮毂直径 (英寸) 
+              <span class="value" id="heightValue_tmp_new">-</span> <span class="value" id="heightValue_tmp">-</span>
+            </label>
+          </div>
+          <div class="measure-controls-control-group">
+            <label>轮毂 ET 值（mm） 
+              <span class="value" id="etValue_tmp_new">-</span> <span class="value" id="etValue_tmp">-</span>
+            </label>
+          </div>
+
+          </div>
+
+          
+        <h3>step1.输入实际<span style="color: red;">测量</span>参数</h3>
+        <div class="measure-controls-control-group" style="margin-bottom: 5px;">
+          <label title="轮毂外侧到翼子板边缘的水平距离，原厂建议值：15mm">翼轮间隙X（mm） <button id="jianxi_tu_Btn" class="align-et-btn" title="点击查看翼轮间隙X测量方式">📏</button><span class="value" id="fenderGapValue">15</span></label>
+          <input type="range" id="fenderGapSlider" min="0" max="50" step="1" value="15" />
+        </div>
+        <div class="measure-controls-control-group" style="display: none;">
+          <label title="轮毂内侧到避震器边缘的水平距离，原厂建议值：15mm">避轮间隙Y（mm） <span class="value" id="damperGapValue">15</span></label>
+          <input type="range" id="damperGapSlider" min="0" max="50" step="1" value="15" />
+        </div>
+      </div>
+
+      <div class="gaizhuan-controls">
+        <h3>step2.输入<span style="color: red;">当前</span>轮毂参数</h3>
+        <div class="measure-controls-control-group">
+          <label>轮毂宽度 (英寸) <span class="value" id="widthValue">7.5</span></label>
+          <input type="range" id="widthSlider" min="5" max="11" step="0.5" value="7.5" />
+        </div>
+        <div class="measure-controls-control-group" style="margin-bottom: 10px;">
+          <label>轮毂直径 (英寸) <span class="value" id="heightValue">18</span></label>
+          <input type="range" id="heightSlider" min="10" max="25" step="1" value="18" />
+        </div>
+        <div class="measure-controls-control-group" style="margin-bottom: 5px;">
+          <label>轮毂 ET 值（mm）<button id="alignEtBtn" class="align-et-btn" title="点击计算轮毂与翼子板齐平的ET值" style="visibility: hidden;">轮毂齐平ET计算</button><span class="value" id="etValue">37</span></label> 
+          <input type="range" id="etSlider" min="-50" max="70" step="1" value="37" />
+        </div>
+        <div class="measure-controls-control-group" style="display: none;">
+          <label>位置 X（mm） <span class="value" id="posXValue">-200</span></label>
+          <input type="range" id="posXSlider" min="-200" max="200" step="1" value="-200" />
+        </div>
+      </div>
+
+
+        <div class="dingzhu-btn-div">
+          <button id="toggleBtn" class="corner-btn">step3.<span style="color: red;">开始</span>改装</button>
+        </div>
+        
+      </div>
+
+
+      
+    </div>
+
+    
+    <!-- 左下角颜色控制 -->
+    <div class="hub-controls" style="display: none;">
+      <h3>颜色控制面板</h3>
+      <div class="control-group color-inline">
+        <label>背景颜色</label>
+        <input type="color" id="backgroundColorPicker" value="#1a1a2e" />
+      </div>
+      <div class="control-group color-inline">
+        <label>轮毂颜色</label>
+        <input type="color" id="colorPicker" value="#C0C0C0" />
+      </div>
+      <div class="control-group color-inline">
+        <label id="hubLineToggle" style="cursor:pointer;">轮毂中线颜色</label>
+        <input type="color" id="hubLineColorPicker" value="#ff0000" />
+      </div>
+      <div class="control-group color-inline">
+        <label id="etLineToggle" style="cursor:pointer;">ET线颜色</label>
+        <input type="color" id="etLineColorPicker" value="#0000ff" />
+      </div>
+      <div class="control-group color-inline">
+        <label id="fenderLineToggle" style="cursor:pointer;">翼子板线颜色</label>
+        <input type="color" id="fenderLineColorPicker" value="#00ff00" />
+      </div>
+      <div class="control-group color-inline">
+        <label id="damperLineToggle" style="cursor:pointer;">避震器线颜色</label>
+        <input type="color" id="damperLineColorPicker" value="#ffff00" />
+      </div>
+      <div class="control-group color-inline">
+        <label id="axisToggle" style="cursor:pointer;">坐标系颜色</label>
+        <input type="color" id="axisColorPicker" value="#e94560" />
+      </div>
+
+      
+    </div>
+
+    <!-- 帮助按钮 -->
+    <div id="ico" class="ico-div">
+      <button id="helpBtn" class="help-btn">?</button>
+      <button id="color-ico" class="help-btn">🎨</button>
+      <button id="config-ico" class="help-btn">⚙️</button>
+    </div>
+    <!-- 帮助弹窗 -->
+    <div id="helpModal" class="help-modal">
+      <div class="help-content">
+        <button id="closeHelpBtn" class="help-close-btn">&times;</button>
+        <div class="help-image-wrapper">
+          <div class="help-image-container">
+            <img id="helpImage" src="" alt="帮助图片">
+          </div>
+          <button id="prevHelpBtn" class="help-nav-btn">&lt;</button>
+          <button id="nextHelpBtn" class="help-nav-btn">&gt;</button>
+        </div>
+      </div>
+    </div>
+    
+
+    <script type="importmap">
+      {
+        "imports": {
+          "three": "https://unpkg.com/three@0.160.0/build/three.module.js"
+        }
+      }
+    </script>
+    <script type="module" src="js/main.js"></script>
+    <!-- 齐平ET弹窗 -->
+    <div id="alignEtModal" class="modal-overlay">
+      <div class="modal-content">
+        <div class="modal-header">
+          <h3>翼子板与轮毂齐平下ET计算</h3>
+          <button id="closeEtModalBtn" class="modal-close-btn">&times;</button>
+        </div>
+        <div class="modal-row">
+          <span>翼轮间隙 X</span>
+          <span id="modalFenderGap">-</span>
+        </div>
+        <div class="modal-row">
+          <span>轮毂ET<sub>旧</span>
+          <span id="modalCurrentEt">-</span>
+        </div>
+         <div class="modal-row">
+          <span>轮毂J<sub>旧</sub></span>
+          <span id="modalCurrentJ">-</span>
+        </div>
+        <div class="modal-row" style="flex-direction:column;align-items:flex-start;">
+          <div style="display:flex;justify-content:space-between;width:100%;margin-bottom:4px;">
+            <span>轮毂J<sub>新</sub></span>
+            <span id="modalNewJValue" style="color:#4ecdc4;">8.5</span>
+          </div>
+          <input type="range" id="modalNewJSlider" min="6" max="13" step="0.5" value="8.5" style="width:100%;" />
+        </div>
+        <div class="modal-row">
+          <span>建议齐平ET<sub>新</span>
+          <span id="modalAlignEt" style="color:#ff6b8a;">-</span>
+        </div>
+        
+        <!-- ET值计算情况表 -->
+        <div class="et-info-table" style="margin-top:16px;border-top:1px solid rgba(233,69,96,0.3);padding-top:12px;">
+          <h4 style="color:#4ecdc4;margin-bottom:8px;font-size:13px;">ET值计算参考表</h4>
+          <table style="width:100%;font-size:11px;border-collapse:collapse;">
+            <thead>
+              <tr style="background:rgba(233,69,96,0.2);">
+                <th style="padding:6px 4px;text-align:left;border:1px solid rgba(255,255,255,0.1);">具体情形</th>
+                <th style="padding:6px 4px;text-align:left;border:1px solid rgba(255,255,255,0.1);">计算公式</th>
+                <th style="padding:6px 4px;text-align:center;border:1px solid rgba(255,255,255,0.1);">ET值</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="padding:6px 4px;border:1px solid rgba(255,255,255,0.1);">无垫片，新轮毂</td>
+                <td style="padding:6px 4px;border:1px solid rgba(255,255,255,0.1);">ET<sub>新</sub> = (J<sub>新</sub>-J<sub>旧</sub>)×12.7 + ET<sub>旧</sub> - X</td>
+                <td style="padding:6px 4px;border:1px solid rgba(255,255,255,0.1);text-align:center;">ET<sub>新</td>
+              </tr>
+              <tr style="background:rgba(0,0,0,0.2);">
+                <td style="padding:6px 4px;border:1px solid rgba(255,255,255,0.1);">有垫片，旧轮毂</td>
+                <td style="padding:6px 4px;border:1px solid rgba(255,255,255,0.1);">垫片厚度 T = X</td>
+                <td style="padding:6px 4px;border:1px solid rgba(255,255,255,0.1);text-align:center;">-</td>
+              </tr>
+              <tr>
+                <td style="padding:6px 4px;border:1px solid rgba(255,255,255,0.1);">有垫片，新轮毂</td>
+                <td style="padding:6px 4px;border:1px solid rgba(255,255,255,0.1);">T = ET<sub>实际</sub> - ET<sub>新,ideal</sub></td>
+                <td style="padding:6px 4px;border:1px solid rgba(255,255,255,0.1);text-align:center;">-</td>
+              </tr>
+            </tbody>
+          </table>
+          <p style="font-size:10px;color:#888;margin-top:8px;">注：X为翼轮间隙X（mm），是轮毂外侧到翼子板边缘的水平距离</p>
+        </div>
+        
+        <button id="applyEtBtn" class="modal-btn" style="display: none;">应用此ET值</button>
+      </div>
+    </div>
+  </body>
+</html>
